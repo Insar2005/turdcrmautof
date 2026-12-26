@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>СТО Турдубек</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:var(--tg-theme-secondary-bg-color,#efeff4);--card:var(--tg-theme-section-bg-color,var(--tg-theme-bg-color,#fff));--ink:var(--tg-theme-text-color,#000);--m:var(--tg-theme-subtitle-text-color,var(--tg-theme-hint-color,#707579));--a:var(--tg-theme-accent-text-color,var(--tg-theme-link-color,#2481cc));--bt:var(--tg-theme-button-color,#2481cc);--bi:var(--tg-theme-button-text-color,#fff);--r:var(--tg-theme-destructive-text-color,#d92d20);--l:color-mix(in srgb,var(--ink) 11%,transparent)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,Roboto,sans-serif;font-variant-numeric:tabular-nums;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+main{max-width:640px;margin:auto;padding:10px 12px}
+.card{background:var(--card);border-radius:14px;margin-bottom:8px;overflow:hidden}
+h2{font-size:14px;font-weight:500;color:var(--m);margin:18px 14px 6px}
+button,input{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer;min-height:44px}
+:focus-visible{outline:2px solid var(--a);outline-offset:-2px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 14px;width:100%;text-align:left;min-height:48px}
+.row+.row{box-shadow:inset 0 1px var(--l)}.row>:last-child{flex:none;text-align:right}
+.m{color:var(--m);font-size:14px}.a{color:var(--a)}.r{color:var(--r)}.off{text-decoration:line-through;opacity:.5}
+.mon{display:flex;align-items:center;justify-content:space-between}.mon b{font-size:18px}.mon button{width:52px;font-size:24px;color:var(--a)}.mon button:disabled{opacity:.25}
+.big{padding:16px 14px 12px}.big strong{display:block;font-size:44px;line-height:1.1;letter-spacing:-.02em}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--l);border-radius:11px;padding:2px;margin:10px 0}.seg button{min-height:40px;border-radius:9px;font-size:15px}.seg [aria-pressed=true]{background:var(--card);font-weight:600}
+nav{position:fixed;inset:auto 0 0;background:var(--card);box-shadow:0 -1px var(--l);padding-bottom:env(safe-area-inset-bottom)}nav div{max-width:640px;margin:auto;display:grid;grid-template-columns:1fr 1fr}nav button{min-height:54px;color:var(--m)}nav [aria-current=page]{color:var(--a);font-weight:600}
+.go{background:var(--bt);color:var(--bi);border-radius:11px;padding:0 18px;font-weight:600}
+input{background:var(--bg);border:0;border-radius:10px;padding:10px 12px;min-height:44px;font-size:16px;width:100%}
+.form{display:grid;grid-template-columns:minmax(0,1fr) 76px auto;gap:8px;padding:12px 14px}
+.acts{display:flex;flex-wrap:wrap;gap:4px 18px;padding:0 14px 8px}.acts button{color:var(--a);font-size:15px}.acts .r{color:var(--r)}
+.msg{padding:28px 16px;text-align:center}[hidden]{display:none!important}
+</style></head><body><main id="app"><p class="msg m">Загружаю…</p></main><nav id="nav" hidden><div><button data-tab="rep">Отчёты</button><button data-tab="ms">Мастера</button></div></nav>
+<script>
+const T=window.Telegram?.WebApp,$=i=>document.getElementById(i),app=$('app');T?.ready();T?.expand();
+const MN=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'],MG=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+const PM={'н':'нал','мб':'мб','т':'т','qr':'QR','':''};
+const f=n=>Number(n).toLocaleString('ru-RU').replace(/\s/g,'\u202f'),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const mon=k=>MN[+k.slice(5)-1]+' '+k.slice(0,4),dm=d=>+d.slice(8)+' '+MG[+d.slice(5,7)-1];
+async function api(p,o={}){const r=await fetch('/api/'+p,{...o,headers:{Authorization:'tma '+(T?.initData||''),'Content-Type':'application/json'}});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof j.detail=='string'?j.detail:'Проверьте введённые данные');return j}
+const say=t=>T?.initData?T.showAlert(t):alert(t),sure=t=>new Promise(r=>T?.initData?T.showConfirm(t,r):r(confirm(t)));
+let S={tab:'rep',seg:'sum',i:0,open:0},months=[],cur=null,role='',bal=0,ms=[];
+const row=(a,b,c='')=>`<div class="row ${c}"><span>${a}</span><b>${b}</b></div>`;
+const pays=e=>e.pays.map(p=>f(p.a)+(PM[p.t]?' '+PM[p.t]:'')).join(' + ');
+function byDay(L){const g={};L.forEach(e=>(g[e.day]??=[]).push(e));return Object.entries(g)}
+function entry(e){const w={part:'запчасть',training:'обучение',payout:'выплата'}[e.kind],sub=[e.master,w,e.kind=='work'&&e.share?`доля ${f(e.share)} (${e.pct}%)`:''].filter(Boolean).map(esc).join(', ');
+  const t=`<span class="${e.cancelled?'off':''}">${esc(e.title)}<br><span class="m">${sub||'расход'}</span></span><span class="${e.cancelled?'off':''}">${pays(e)}</span>`;
+  return role=='admin'?`<button class="row" data-e="${e.id}" aria-expanded="${S.open==e.id}">${t}</button>${S.open==e.id?`<div class="acts"><button class="${e.cancelled?'':'r'}" data-tog="${e.id}">${e.cancelled?'Вернуть запись':'Отменить запись'}</button></div>`:''}`:`<div class="row">${t}</div>`}
+const list=L=>byDay(L).map(([d,x])=>`<h2>${dm(d)}</h2><div class="card">${x.map(entry).join('')}</div>`).join('');
+const nav=()=>{const m=months[S.i];return`<div class="card mon"><button data-m="1" aria-label="Предыдущий месяц"${S.i>=months.length-1?' disabled':''}>‹</button><b>${mon(m.key)}</b><button data-m="-1" aria-label="Следующий месяц"${S.i<1?' disabled':''}>›</button></div>`};
+function rep(){
+  if(!months.length)return`<p class="msg">Записей пока нет.<br><span class="m">Напишите боту работу за сегодня или отправьте ему файл со старыми заметками.</span></p>`;
+  if(role=='master'){const m=months[S.i];return`<div class="card big"><span class="m">Вам ещё не выплачено, сом</span><strong>${f(bal)}</strong><span class="m">Считается с запуска бота</span></div>${nav()}<div class="card">${row('Сделано работ',f(m.work))}${row('Ваша доля',f(m.share))}${row('Выплачено',f(m.payout))}</div>${list(cur.entries)}`}
+  const t=cur.total,L=cur.entries,seg=`<div class="seg">${[['sum','Итоги'],['in','Доходы'],['out','Расходы']].map(([k,n])=>`<button data-seg="${k}" aria-pressed="${S.seg==k}">${n}</button>`).join('')}</div>`;
+  let h=nav()+seg;
+  if(S.seg=='sum'){h+=`<div class="card"><div class="big"><span class="m">Осталось СТО, сом</span><strong>${f(t.shop)}</strong></div>${row('Доход',f(t.income))}${t.training?row('<span class="m">из него обучение</span>',f(t.training)):''}${row('Мастерам',(t.share?'−':'')+f(t.share))}${row('Расходы',(t.expense?'−':'')+f(t.expense))}</div>
+    <h2>Мастера за месяц</h2><div class="card">${cur.masters.map(m=>row(`${esc(m.name)}<br><span class="m">сделал на ${f(m.work)}</span>`,f(m.share))).join('')||'<p class="msg m">Работ нет</p>'}</div>
+    <h2>По дням: осталось СТО</h2><div class="card">${byDay(L.filter(e=>!e.cancelled)).map(([d,x])=>row(dm(d),f(x.reduce((s,e)=>s+(e.kind=='payout'?0:e.kind=='expense'?-e.amount:e.amount-e.share),0)))).join('')}</div>
+    <h2>Архив</h2><div class="card">${months.map((m,i)=>`<button class="row" data-go="${i}"><span class="${i==S.i?'':'a'}">${mon(m.key)}<br><span class="m">дней с записями: ${m.days}</span></span><b>${f(m.shop)}</b></button>`).join('')}</div>`}
+  else if(S.seg=='in')h+=`<div class="card">${row('Весь доход',f(t.income))}</div>`+list(L.filter(e=>!['expense','payout'].includes(e.kind)));
+  else{const x=L.filter(e=>e.kind=='expense'),p=L.filter(e=>e.kind=='payout');h+=`<div class="card">${row('Все расходы',f(t.expense))}${t.payout?row('Выплачено мастерам<br><span class="m">уже учтено в их доле</span>',f(t.payout)):''}</div>`+(list([...x,...p])||'<p class="msg m">Расходов нет</p>')}
+  return h}
+function team(){const c=(m)=>{const o=S.open=='m'+m.id;return`<button class="row" data-ms="${m.id}" aria-expanded="${o}"><span>${esc(m.name)}<br><span class="m">${m.chef?'вся сумма остаётся СТО':(m.pct==null?'<span class="r">укажите процент</span>':m.pct+'%')+(m.active?(m.linked?', в боте':', не подключён'):'')}</span></span><span>${m.chef?'':m.balance?`<b>${f(m.balance)}</b><br><span class="m">к выплате</span>`:''}</span></button>${o&&!m.chef?`<div class="form" style="grid-template-columns:minmax(0,1fr) auto"><input id="pc" type="number" inputmode="numeric" min="0" max="100" aria-label="Процент" placeholder="Процент" value="${m.pct??''}"><button class="go" data-pct="${m.id}">Сохранить %</button></div><div class="acts">${m.active?`<button data-inv="${m.id}">Пригласить в бота</button>`:''}<button class="${m.active?'r':''}" data-act="${m.id}">${m.active?'Перевести в бывшие':'Вернуть в мастера'}</button></div>`:''}`},A=ms.filter(m=>m.active),F=ms.filter(m=>!m.active);
+  return`<h2>Работают сейчас: ${A.filter(m=>!m.chef).length}</h2><div class="card">${A.map(c).join('')}</div><h2>Бывшие: ${F.length}</h2><div class="card">${F.map(c).join('')||'<p class="msg m">Пока никого. Нажмите на мастера и переведите его сюда, его записи останутся в отчётах.</p>'}</div><h2>Новый мастер</h2><form class="card form" id="add"><input id="nm" placeholder="Имя" aria-label="Имя" required maxlength="60"><input id="np" type="number" inputmode="numeric" min="0" max="100" placeholder="%" aria-label="Процент" required><button class="go">Добавить</button></form>`}
+function draw(){app.innerHTML=S.tab=='rep'?rep():team();document.querySelectorAll('[data-tab]').forEach(b=>b.dataset.tab==S.tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'))}
+async function load(){if(S.tab=='ms')ms=await api('masters');else{const r=await api('months');months=r.months;bal=r.balance||0;S.i=Math.min(S.i,Math.max(0,months.length-1));cur=months.length?await api('months/'+months[S.i].key):null}draw()}
+const run=async g=>{try{await g()}catch(e){say(e.message)}};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;run(async()=>{
+  if(d.tab){S.tab=d.tab;S.open=0;await load();scrollTo(0,0)}
+  else if(d.m||d.go){S.i=d.go?+d.go:S.i+ +d.m;S.open=0;await load();scrollTo(0,0)}
+  else if(d.seg){S.seg=d.seg;S.open=0;draw()}
+  else if(d.e){S.open=S.open==d.e?0:+d.e;draw()}
+  else if(d.tog){const x=cur.entries.find(x=>x.id==d.tog);if(x.cancelled||await sure('Отменить запись «'+x.title+'»? Она останется в истории, но не войдёт в расчёт.')){await api('entries/'+d.tog+'/toggle',{method:'POST'});await load()}}
+  else if(d.ms){S.open=S.open=='m'+d.ms?0:'m'+d.ms;draw()}
+  else if(d.pct){const v=$('pc').value;if(v==='')throw Error('Укажите процент');await api('masters/'+d.pct,{method:'PATCH',body:JSON.stringify({pct:+v})});S.open=0;await load()}
+  else if(d.act){const m=ms.find(m=>m.id==d.act);if(!m.active||await sure(m.name+' потеряет доступ к боту. Его записи останутся в отчётах. Перевести в бывшие?')){await api('masters/'+m.id,{method:'PATCH',body:JSON.stringify({active:!m.active})});S.open=0;await load()}}
+  else if(d.inv){const r=await api('masters/'+d.inv+'/invite',{method:'POST'});const u='https://t.me/share/url?url='+encodeURIComponent(r.link)+'&text='+encodeURIComponent(r.name+', это бот СТО. Нажмите ссылку и кнопку «Начать».');T?.initData?T.openTelegramLink(u):say(r.link)}
+})});
+document.addEventListener('submit',e=>{e.preventDefault();run(async()=>{await api('masters',{method:'POST',body:JSON.stringify({name:$('nm').value,pct:+$('np').value})});await load()})});
+run(async()=>{try{role=(await api('me')).role;$('nav').hidden=role!='admin';await load()}catch(e){app.innerHTML=`<p class="msg">${esc(e.message)}</p>`}});
+</script></body></html>

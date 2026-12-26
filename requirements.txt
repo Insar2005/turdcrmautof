@@ -1,0 +1,9 @@
+aiogram==3.34.0
+fastapi==0.168.4
+uvicorn==0.54.0
+SQLAlchemy==2.1.10
+asyncpg==0.32.0
+aiosqlite==0.22.1
+greenlet
+httpx==0.29.0
+tzdata
